@@ -1,5 +1,6 @@
 .pio/
 web/*.gz
+netstick/*.gz
 disk/test.adf
 dist/
 __pycache__/

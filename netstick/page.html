@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OMEGA-Stick</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f1ec;--card:#fff;--ink:#1d1f24;--dim:#5d6470;--line:#d9d5cc;--go:#1f5fbf;--ok:#1c7d43;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1e2127;--ink:#eceef2;--dim:#a2a9b5;--line:#343943;--go:#7fb0ff;--ok:#6fd397;--bad:#ff9a92}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}h1{font-size:22px;margin:4px 0 16px}h2{font-size:16px;margin:0 0 10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 14px}
+#state{font-size:18px;font-weight:600;margin:0}#state.ok{color:var(--ok)}#state.bad{color:var(--bad)}#hint{color:var(--dim);margin:4px 0 0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:12px 0 0}dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+label{display:block;margin:0 0 10px;color:var(--dim);font-size:14px}input,select{display:block;width:100%;margin-top:4px;padding:10px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+button{font:inherit;font-weight:600;min-height:44px;padding:9px 16px;border-radius:8px;border:1px solid var(--go);background:none;color:var(--go);cursor:pointer}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}a{color:var(--go)}.msg{color:var(--dim);margin:10px 0 0;min-height:1.45em}p{margin:0 0 12px}
+</style></head><body><main><h1>OMEGA-Stick</h1>
+<section><p id="state" role="status">…</p><p id="hint"></p><dl id="facts"></dl></section>
+<section><h2 data-t="new"></h2><p data-t="newhow"></p><button id="renew" data-t="renew"></button><p class="msg" id="m1"></p></section>
+<section><h2 data-t="srv"></h2><form id="f"><label><span data-t="host"></span><input name="host" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+<label>Port<input name="port" type="number" min="1" max="65535" required></label><label><span data-t="pass"></span><input name="pass" type="password" autocomplete="off"></label>
+<button data-t="save"></button><p class="msg" id="m2"></p></form></section>
+<section><h2 data-t="wifi"></h2><label><span data-t="power"></span><select id="tx"></select></label><p class="msg" id="m3"></p><a href="/wifi" data-t="other"></a></section>
+<section><h2>Firmware</h2><label><span data-t="file"></span><input id="bin" type="file" accept=".bin"></label><button id="up" data-t="update"></button><p class="msg" id="m4"></p></section>
+</main><script>
+var de=(navigator.language||'').slice(0,2)==='de',$=function(i){return document.getElementById(i)};document.documentElement.lang=de?'de':'en';
+var T=de?{new:'Neue Spiele',newhow:'Wird der Computer aus- und eingeschaltet, liest der Stick den Ordner von selbst neu ein. Hiermit geht es sofort. Speichere vorher dein Spiel, denn der Stick wird dafür kurz abgezogen.',renew:'Ordner jetzt neu einlesen',renewed:'Wird neu eingelesen …',srv:'Server',host:'Adresse',pass:'Passwort',keep:'unverändert',save:'Speichern und verbinden',saved:'Gespeichert.',failed:'Das hat nicht geklappt.',wifi:'WLAN',power:'Sendeleistung',low:'empfohlen',max:'höchste',other:'Anderes WLAN einrichten',file:'Datei (app.bin)',update:'Aktualisieren',upl:'Wird übertragen …',done:'Fertig. Das Board startet neu.',pick:'Bitte zuerst eine Datei wählen.',
+ok:'Verbunden',okh:'Der Stick ist bereit.',use:'In Benutzung',useh:'Der Stick ist am Computer angemeldet.',ej:'Ausgeworfen',ejh:'Zum erneuten Einstecken den Ordner neu einlesen.',none:'Kein Server eingetragen',noneh:'Trage unten Adresse und Passwort ein.',no_server:'Server antwortet nicht',no_serverh:'Läuft der Container, und stimmen Adresse und Port?',wrong_key:'Falsches Passwort',wrong_keyh:'Es muss dasselbe sein wie im Container.',no_folder:'Ordner fehlt auf dem Server',no_folderh:'Prüfe den Pfad im Container.',lost:'Verbindung unterbrochen',losth:'Wird wieder aufgebaut …',wait:'Verbinde …',gone:'Board nicht erreichbar',
+files:'Dateien',mode:'Schreiben',yes:'möglich',no:'gesperrt',sig:'Empfang',speed:'Tempo gerade',rd:'Gelesen',wr:'Geschrieben',rec:'Abbrüche',fw:'Version'}
+:{new:'New games',newhow:'When the computer is switched off and on, the stick reads the folder again by itself. This does it at once. Save your game first: the stick is unplugged for a moment.',renew:'Read the folder again now',renewed:'Reading …',srv:'Server',host:'Address',pass:'Password',keep:'unchanged',save:'Save and connect',saved:'Saved.',failed:'That did not work.',wifi:'Wi-Fi',power:'Transmit power',low:'recommended',max:'highest',other:'Set up another Wi-Fi',file:'File (app.bin)',update:'Update',upl:'Sending …',done:'Done. The board restarts.',pick:'Choose a file first.',
+ok:'Connected',okh:'The stick is ready.',use:'In use',useh:'The computer has the stick.',ej:'Ejected',ejh:'Read the folder again to plug it back in.',none:'No server set',noneh:'Fill in address and password below.',no_server:'The server does not answer',no_serverh:'Is the container running, and are address and port right?',wrong_key:'Wrong password',wrong_keyh:'It has to be the one of the container.',no_folder:'No folder on the server',no_folderh:'Check the path of the container.',lost:'Connection lost',losth:'Connecting again …',wait:'Connecting …',gone:'The board does not answer',
+files:'Files',mode:'Writing',yes:'possible',no:'locked',sig:'Signal',speed:'Speed now',rd:'Read',wr:'Written',rec:'Interruptions',fw:'Version'};
+document.querySelectorAll('[data-t]').forEach(function(e){e.textContent=T[e.dataset.t]});
+[34,44,52,60,68,78].forEach(function(q){var o=document.createElement('option');o.value=q;o.textContent=(q/4).toLocaleString()+' dBm'+(q===34?' ('+T.low+')':q===78?' ('+T.max+')':'');$('tx').append(o)});
+var f=$('f'),filled=0,last=null,busy=0,num=function(n){return n.toLocaleString()};
+function size(kb){return kb<1024?num(kb)+' KB':num(Math.round(kb/102.4)/10)+' MB'}
+function show(j){var s=j.server===''?'none':j.online?(j.ejected?'ej':j.host?'use':'ok'):(j.error||'wait');
+$('state').textContent=T[s];$('state').className=j.online?'ok':s==='wait'?'':'bad';$('hint').textContent=T[s+'h']||'';
+var now=Date.now(),v=last?Math.max(0,Math.round((j.read+j.written-last.n)/(now-last.t)*1000)):0;last={n:j.read+j.written,t:now};
+var r=[[T.files,num(j.files)],[T.mode,j.readonly?T.no:T.yes],[T.sig,j.rssi?j.rssi+' dBm':'–'],[T.speed,num(v)+' KB/s'],[T.rd,size(j.read)],[T.wr,size(j.written)],[T.rec,num(j.stats.reconnects)],[T.fw,j.fw]],d=$('facts');d.textContent='';
+r.forEach(function(x){var a=document.createElement('dt'),b=document.createElement('dd');a.textContent=x[0];b.textContent=x[1];d.append(a,b)});
+if(!filled){filled=1;f.host.value=j.server;f.port.value=j.port;f.pass.placeholder=j.pass_set?T.keep:'';var o=[].some.call($('tx').options,function(o){return +o.value===j.txpower});if(!o){var x=document.createElement('option');x.value=j.txpower;x.textContent=(j.txpower/4)+' dBm';$('tx').append(x)}$('tx').value=j.txpower}}
+function tick(){if(!busy)fetch('/status').then(function(r){return r.json()}).then(show).catch(function(){$('state').textContent=T.gone;$('state').className='bad';$('hint').textContent='';last=null}).then(function(){setTimeout(tick,2000)});else setTimeout(tick,2000)}
+function post(u,b,m,t){m.textContent='…';return fetch(u,{method:'POST',body:b}).then(function(r){return r.json()}).then(function(j){m.textContent=j.ok?t:T.failed}).catch(function(){m.textContent=T.failed})}
+$('renew').onclick=function(){post('/api/stick/renew',new URLSearchParams(),$('m1'),T.renewed)};
+f.onsubmit=function(e){e.preventDefault();post('/api/stick',new URLSearchParams(new FormData(f)),$('m2'),T.saved).then(function(){f.pass.value=''})};
+$('tx').onchange=function(){post('/api/txpower',new URLSearchParams({q:this.value}),$('m3'),T.saved)};
+$('up').onclick=function(){var x=$('bin').files[0];if(!x){$('m4').textContent=T.pick;return}var b=new FormData();b.append('firmware',x);busy=1;$('up').disabled=true;$('m4').textContent=T.upl;fetch('/api/system/ota',{method:'POST',body:b}).then(function(r){return r.json()}).then(function(j){$('m4').textContent=j.ok?T.done:T.failed}).catch(function(){$('m4').textContent=T.failed}).then(function(){busy=0;$('up').disabled=false})};
+tick();
+</script></body></html>

@@ -1,0 +1,19 @@
+# In Portainer: Stacks > Add stack > Repository, with SPIELE and STICK_PASS as environment variables.
+services:
+  omega-stick:
+    build: .
+    image: omega-stick:local
+    container_name: omega-stick
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 60s            # to put away what was written last
+    ports:
+      - "8086:8086"
+    volumes:
+      - "${SPIELE:?Pfad zum Spieleordner fehlt}:/spiele"
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      PASSWORT: ${STICK_PASS:?Passwort fehlt}
+      SCHUBLADEN: ${SCHUBLADEN:-150}  # more folders than this in one place go into folders A to Z; 0: never
+      FREI_MB: ${FREI_MB:-2048}       # room on the stick for new files
+      NUR_LESEN: ${NUR_LESEN:-0}
