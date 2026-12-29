@@ -174,10 +174,11 @@ extern "C" BaseType_t __wrap_xTaskCreatePinnedToCore(TaskFunction_t f, const cha
 // The stick is only plugged in, for the host, when the server has the disk ready: Linux does not look twice at a stick
 // that was empty. For a new look at the folder it is pulled out and plugged in again.
 static volatile bool plugIn = false, renewNow = false;
-static bool usbOn = false, plugged = false;
+static bool plugged = false;
+static volatile bool startUsb = false, usbReady = false;          // USB is started by loop(): the interrupt belongs to the core that does it
 static uint32_t pulledAt = 0;
 static void renew() {
-  if (plugged) { UsbDisk::present = false; tud_disconnect(); plugged = false; pulledAt = millis(); }
+  if (usbReady && plugged) { UsbDisk::present = false; tud_disconnect(); plugged = false; pulledAt = millis(); }
   plugIn = false;
   uint8_t id[8];
   esp_fill_random(id, sizeof id);
@@ -197,9 +198,10 @@ static void plugLoop() {
   } else if (!asleep && UsbDisk::up) asleepSince = 0;
   if (renewNow || disk.again) { renewNow = false; asleepSince = 0; renew(); }
   if (!plugIn || !disk.online || (pulledAt && millis() - pulledAt < 1500)) return;
-  plugIn = false;
   UsbDisk::present = true;
-  if (!usbOn) { usbOn = true; USB.begin(); } else tud_connect();
+  if (!usbReady) { startUsb = true; return; }        // and once more when it runs
+  plugIn = false;
+  tud_connect();
   plugged = true; life = UsbDisk::life; asleepSince = 0;
 }
 
@@ -399,7 +401,7 @@ static void routes() {
 static void netTask(void *) {
   for (;;) {
     wifiLoop(); web.serve(); scanDone(); plugLoop();
-    if (restartAt && millis() - restartAt > 500) { UsbDisk::present = false; if (usbOn) tud_disconnect(); delay(300); ESP.restart(); }
+    if (restartAt && millis() - restartAt > 500) { UsbDisk::present = false; if (usbReady) tud_disconnect(); delay(300); ESP.restart(); }
     delay(2);
   }
 }
@@ -438,4 +440,10 @@ void setup() {
   if (memory) { renew(); xTaskCreatePinnedToCore(linkTask, "link", 8192, nullptr, 3, nullptr, 1); }
   xTaskCreatePinnedToCore(netTask, "net", 10240, nullptr, 2, nullptr, 0);
 }
-void loop() { vTaskDelete(nullptr); }
+// On core 1, as TinyUSB's task: with the interrupt on the other core packets vanish.
+void loop() {
+  if (!startUsb) return delay(10);
+  USB.begin();
+  usbReady = true;
+  vTaskDelete(nullptr);
+}
