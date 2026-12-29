@@ -37,6 +37,18 @@ The folder needs `THEA1200` from Retro Games' WHDLoad package next to the games,
 The page is at http://omega-floppy.local. The transmit power starts at 8.5 dBm, because ESP32-S3-Zero boards often
 cannot connect at full power; try more when the signal is weak.
 
+## The light
+
+On the ESP32-S3-Zero (GPIO21). Brightness, and red and green the other way round for a copy of the board, on the page.
+
+| Light | Meaning |
+|---|---|
+| Blue, blinks slowly | looks for the Wi-Fi, or waits to be set up |
+| Yellow | the server does not answer; blinking: wrong password, or no folder |
+| Green | ready; flickers while reading; a flash now and then: ejected |
+| Red, blinks quickly | written to within the last 3 seconds: do not switch off |
+| White | update |
+
 ## What to know
 
 - New files show up when TheA1200 is switched off and on, or with *Read the folder again now* on the page.

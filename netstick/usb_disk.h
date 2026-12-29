@@ -13,6 +13,7 @@ static RemoteDisk *disk;
 static volatile bool present = false;                // there is a disk in it, for the host
 static volatile uint32_t commands = 0, waitHost = 0, again = 0;
 static volatile uint32_t read_ = 0, written = 0;     // sectors
+static volatile uint32_t readAt = 0, writeAt = 0;    // when the host last did
 
 static uint8_t first = 0xFF;
 static volatile bool up = false; static volatile uint32_t life = 0;       // every start of the bus is another life
@@ -100,7 +101,7 @@ static bool read(uint32_t lba, uint32_t count, uint32_t &sent) {
     busy = false;
     if (!ok) break;
     start(IN, buf[b], n * 512); busy = true;
-    sent += n * 512; lba += n; count -= n; read_ = read_ + n;
+    sent += n * 512; lba += n; count -= n; read_ = read_ + n; readAt = millis() | 1;
   }
   if (busy && !finished(IN)) { alive = false; return false; }
   return ok || fail(3, 0x11);
@@ -120,12 +121,14 @@ static bool write(const uint8_t *cmd, uint32_t want, uint32_t &sent) {
     const uint32_t n = outBytes < left ? outBytes : left;
     left -= n;
     if (!ok) continue;
+    writeAt = millis() | 1;
     memcpy(gather + have, buf[0], n); have += n;
     // in blocks as the server has them
     const uint32_t room = (RemoteDisk::PER - lba % RemoteDisk::PER) * 512;
     if (left && have < room && have + CHUNK <= RemoteDisk::BLOCK) continue;
     if (have % 512) { ok = fail(5, 0x24); continue; }
     if (!disk->write(lba, have / 512, gather)) ok = fail(3, 0x0C);
+    writeAt = millis() | 1;
     lba += have / 512; written = written + have / 512; have = 0;
   }
   sent = want;

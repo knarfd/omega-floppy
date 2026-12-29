@@ -24,8 +24,9 @@
 #include <soc/usb_serial_jtag_reg.h>
 #include "remote_disk.h"
 #include "usb_disk.h"
+#include "led.h"
 
-#define FW_VERSION "stick-1.0"
+#define FW_VERSION "stick-1.1"
 static const char *NAME = "OMEGA-Floppy", *HOST = "omega-floppy", *AP_PASS = "gotek1234";
 
 #define FILE_IN_FLASH(sym, id) \
@@ -68,11 +69,13 @@ static Preferences prefs;
 // ---- settings ---------------------------------------------------------------------
 static String ssid, wifiPass, server, serverPass;
 static uint16_t serverPort;
+static uint8_t ledLevel; static bool ledSwap;
 static int8_t txPower;              // quarter dBm: ESP32-S3-Zero boards often cannot connect at full power
 static void readSettings() {
   prefs.begin("floppy");
   auto s = [](const char *k, const String &d = String()) { return prefs.isKey(k) ? prefs.getString(k, d) : d; };
   ssid = s("ssid"); wifiPass = s("wpass"); txPower = prefs.getChar("txp", 34);
+  ledLevel = prefs.getUChar("skled", 1); ledSwap = prefs.getBool("skledx", false);
   // until they are set here: the server and the password that OMEGA-Floppy had for WebDAV
   server = s("skhost", s("dhost")); serverPass = s("skpass", s("dpass")); serverPort = prefs.getUShort("skport", 8086);
 }
@@ -205,6 +208,24 @@ static void plugLoop() {
   plugged = true; life = UsbDisk::life; asleepSince = 0;
 }
 
+// ---- the LED ------------------------------------------------------------------------------
+static constexpr uint8_t LED_PIN = 21;      // of the ESP32-S3-Zero
+static volatile bool updating = false;
+static void ledLoop() {
+  static Led::Color shown{1, 1, 1}; static uint32_t looked = 0;
+  const uint32_t now = millis();
+  if (now - looked < 20 && !updating) return;
+  looked = now;
+  auto lately = [now](uint32_t at, uint32_t ms) { return at && now - at < ms; };
+  const Led::State s = {joined(), disk.online, disk.error == RemoteDisk::WRONG_KEY || disk.error == RemoteDisk::NO_FOLDER, plugged && !UsbDisk::present,
+                        lately(UsbDisk::readAt, 250), lately(UsbDisk::writeAt, 3000), updating};      // 3 s: the host writes in bursts
+  const Led::Color c = Led::dimmed(Led::color(s, now), ledLevel);
+  if (c == shown) return;
+  shown = c;
+  // The core sends green first; the LED of this board takes red first. ledSwap: for a copy that does not.
+  if (ledSwap) neopixelWrite(LED_PIN, c.r, c.g, c.b); else neopixelWrite(LED_PIN, c.g, c.r, c.b);
+}
+
 // ---- the web page ---------------------------------------------------------------------------
 static String quoted(const String &t) {
   String o = "\"";
@@ -250,7 +271,7 @@ static String statusJson() {
   const RemoteDisk::Stats &s = disk.stats;
   return String("{\"device\":\"OMEGA-Stick\",\"fw\":\"" FW_VERSION "\",\"devname\":\"") + HOST + "\",\"ssid\":" + quoted(ssid) +
     ",\"wifi_error\":\"" + (joined() || !wifiError ? "" : wifiError == 1 ? "password" : "not_found") + "\",\"rssi\":" + (joined() ? WiFi.RSSI() : 0) +
-    ",\"drops\":" + drops + ",\"txpower\":" + txPower + ",\"ip\":\"" + (joined() ? WiFi.localIP() : WiFi.softAPIP()).toString() + "\"" +
+    ",\"drops\":" + drops + ",\"txpower\":" + txPower + ",\"led\":" + ledLevel + ",\"led_swap\":" + yes(ledSwap) + ",\"ip\":\"" + (joined() ? WiFi.localIP() : WiFi.softAPIP()).toString() + "\"" +
     ",\"server\":" + quoted(server) + ",\"port\":" + serverPort + ",\"pass_set\":" + yes(serverPass.length()) +
     ",\"online\":" + yes(disk.online) + ",\"error\":\"" + why[disk.error] + "\",\"files\":" + disk.files + ",\"mb\":" + disk.sectors / 2048 + ",\"readonly\":" + yes(disk.readonly) +
     ",\"memory\":" + disk.memory() * 32 + ",\"plugged\":" + yes(plugged) + ",\"host\":" + yes(UsbDisk::up && !tud_suspended()) + ",\"ejected\":" + yes(plugged && !UsbDisk::present) +
@@ -369,10 +390,10 @@ static void wifiLoop() {
 }
 static void otaPart() {
   HTTPUpload &u = web.upload();
-  if (u.status == UPLOAD_FILE_START) Update.begin(UPDATE_SIZE_UNKNOWN);
+  if (u.status == UPLOAD_FILE_START) { updating = true; ledLoop(); Update.begin(UPDATE_SIZE_UNKNOWN); }
   else if (u.status == UPLOAD_FILE_WRITE) Update.write(u.buf, u.currentSize);
   else if (u.status == UPLOAD_FILE_END) Update.end(true);
-  else Update.abort();
+  else { Update.abort(); updating = false; }
 }
 static void routes() {
   static const char *keep[] = {"If-None-Match"};
@@ -389,7 +410,13 @@ static void routes() {
     const int q = web.arg("q").toInt();
     if (q < 8 || q > 80) return refuse(400, "q: 8 to 80 quarter dBm");
     txPower = q; prefs.putChar("txp", q); json("{\"ok\":true,\"txpower\":" + String(q) + "}"); });
+  web.on("/api/led", HTTP_POST, [] {
+    const int level = web.arg("level").toInt();
+    if (level < 0 || level > 2) return refuse(400, "level: 0 to 2");
+    ledLevel = level; ledSwap = web.arg("swap") == "1";
+    prefs.putUChar("skled", ledLevel); prefs.putBool("skledx", ledSwap); json("{\"ok\":true}"); });
   web.on("/api/system/ota", HTTP_POST, [] {
+    updating = false;
     if (Update.hasError() || !Update.isFinished()) return refuse(400, Update.errorString());
     json("{\"ok\":true}"); restartAt = millis() | 1; }, otaPart);
   web.on("/api/system/restart", HTTP_POST, [] { json("{\"ok\":true}"); restartAt = millis() | 1; });
@@ -400,7 +427,7 @@ static void routes() {
 }
 static void netTask(void *) {
   for (;;) {
-    wifiLoop(); web.serve(); scanDone(); plugLoop();
+    wifiLoop(); web.serve(); scanDone(); plugLoop(); ledLoop();
     if (restartAt && millis() - restartAt > 500) { UsbDisk::present = false; if (usbReady) tud_disconnect(); delay(300); ESP.restart(); }
     delay(2);
   }
