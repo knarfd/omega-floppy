@@ -91,6 +91,23 @@ password are taken over. The way back is the same, with the file of OMEGA-Floppy
 
 Then plug the board into TheA1200 and switch it off and on. The games are in the carousel under *USB Media Access*.
 
+## A case to print
+
+![The case from above and from below](case/case.png)
+
+Two parts for an ESP32-S3-Zero without pin headers, about 27 x 22 x 10 mm and 5 g of filament together. The keys `B` and
+`R` press BOOT and RESET, and the light shows through the slot between them.
+
+| Part | To print | For other programs |
+|---|---|---|
+| Hood | [hood.3mf](case/hood.3mf) | [hood.stl](case/hood.stl), [hood.step](case/hood.step) |
+| Floor | [floor.3mf](case/floor.3mf) | [floor.stl](case/floor.stl), [floor.step](case/floor.step) |
+
+Print them as they lie in the files: PLA, 3 walls, 40 % infill. They were printed and fitted in PLA on a Bambu Lab P2S.
+Put the board into the hood, with its buttons towards the keys and the socket in the opening. Then hook in the floor on
+the side of `R` and press the other side in until it clicks. The copies of this board differ a little in size, so try
+the fit without force first.
+
 ## The light
 
 | Light | Meaning |
@@ -157,11 +174,12 @@ you use nowhere else. The files travel unencrypted. Do not forward port 8086 or 
 | `netstick/usb_disk.h` | the USB side: a mass storage driver |
 | `netstick/remote_disk.h` | the disk over the network, with its memory; no hardware in it |
 | `netstick/tx_power.h` | trying out a transmit power, and going back; no hardware in it |
+| `case/` | the case to print |
 | `netstick/server/` | the server; its files and its container are still called `omega-stick`, the first name of this project |
 | `netstick/test/` | the disk for QEMU over NBD, the states of the light, and trying out a transmit power |
 
-`python -m platformio run -e netstick` builds it. Everything outside `netstick/` is OMEGA-Floppy, which this repository
-is a fork of; the page for the Wi-Fi comes from there, and its font is used here too.
+`python -m platformio run -e netstick` builds it. Everything outside `netstick/` and `case/` is OMEGA-Floppy, which this
+repository is a fork of; the page for the Wi-Fi comes from there, and its font is used here too.
 
 ## Thanks and licence
 
