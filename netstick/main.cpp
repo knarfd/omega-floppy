@@ -26,7 +26,7 @@
 #include "usb_disk.h"
 #include "led.h"
 
-#define FW_VERSION "stick-1.2"
+#define FW_VERSION "stick-1.3"
 static const char *NAME = "the-nas-stick", *HOST = "the-nas-stick", *AP_PASS = "gotek1234";
 
 #define FILE_IN_FLASH(sym, id) \
