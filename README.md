@@ -33,7 +33,7 @@ In Portainer, *Stacks > Add stack > Repository*:
 | Field | Value |
 |---|---|
 | Repository URL | `https://github.com/knarfd/the-nas-stick` |
-| Repository reference | `refs/tags/stick-v1.1` |
+| Repository reference | `refs/tags/stick-v1.4` |
 | Compose path | `netstick/server/compose.yaml` |
 
 and these environment variables:
@@ -53,7 +53,7 @@ The first two are needed. The log then says `wartet auf Port 8086` (waits on por
 With Docker:
 
 ```
-git clone -b stick-v1.1 https://github.com/knarfd/the-nas-stick
+git clone -b stick-v1.4 https://github.com/knarfd/the-nas-stick
 cd the-nas-stick/netstick/server
 SPIELE=/path/to/games STICK_PASS=secret docker compose up -d --build
 ```
@@ -68,23 +68,25 @@ PASSWORT=secret python3 omega_stick_server.py /path/to/games
 
 ## 2. The board
 
-The files are under [Releases](https://github.com/knarfd/the-nas-stick/releases). Version 1.1 is from before this project got its
-name: its files, its page and the container are still called OMEGA-Stick, and its Wi-Fi OMEGA-Floppy.
+The files are under [Releases](https://github.com/knarfd/the-nas-stick/releases).
 
 **A new board:** hold BOOT, plug it into a PC, let go, then
 
 ```
 pip install esptool
-python -m esptool --chip esp32s3 write-flash 0x0 omega-stick.merged.bin
+python -m esptool --chip esp32s3 write-flash 0x0 the-nas-stick.merged.bin
 ```
 
-Unplug it and plug it in again without BOOT. Join the Wi-Fi `OMEGA-Floppy` with the password `gotek1234`, open
+Unplug it and plug it in again without BOOT. Join the Wi-Fi `the-nas-stick` with the password `gotek1234`, open
 http://192.168.4.1/wifi and choose your own network. From then on the page of the board is at
-http://omega-floppy.local; fill in the address of the server, port 8086 and the password there.
+http://the-nas-stick.local; fill in the address of the server, port 8086 and the password there. The page is in English
+or German, as you choose at the top.
 
-**An update:** choose `omega-stick-app.bin` on that page, under *Firmware*. All settings stay.
+**An update:** choose `the-nas-stick-app.bin` on that page, under *Firmware*. All settings stay. Never the `merged` file
+there: that one is for the cable only, and it erases the settings. Up to version 1.1 the page is at
+http://omega-floppy.local; after the update it is at the new address.
 
-**Coming from OMEGA-Floppy:** *More > System > Update firmware*, with `omega-stick-app.bin`. Wi-Fi, server address and
+**Coming from OMEGA-Floppy:** *More > System > Update firmware*, with `the-nas-stick-app.bin`. Wi-Fi, server address and
 password are taken over. The way back is the same, with the file of OMEGA-Floppy.
 
 Then plug the board into TheA1200 and switch it off and on. The games are in the carousel under *USB Media Access*.
@@ -103,6 +105,21 @@ Then plug the board into TheA1200 and switch it off and on. The games are in the
 swapped* on the page, or the warning while writing is green. Brightness is there as well. The light is that of the
 ESP32-S3-Zero (GPIO21); on a SuperMini it stays dark.
 
+## Transmit power
+
+The board starts with 8.5 dBm, because many of these small boards cannot connect at full power. If it is far from the
+router, try more on the page, one step at a time. A new value is tried out first and only kept if the Wi-Fi holds with
+it; otherwise the old one is used again. Quit your game before, as the stick is away for up to half a minute.
+
+More is not always better, and a connection that holds is not always a good one. So look at the rates that your router
+shows for the board. With the one board tried so far, a copy of the ESP32-S3-Zero:
+
+| Power | Result |
+|---|---|
+| 13 dBm | good: mostly 65 Mbit/s both ways |
+| 18 dBm | connects, but badly: from the board to the router it jumps between 5 and 30 Mbit/s |
+| 20 dBm | does not connect; the board went back to the old value by itself |
+
 ## What to know
 
 - **New games** show up when TheA1200 is switched off and on, or with *Read the folder again now* on the page. Do not
@@ -119,8 +136,8 @@ ESP32-S3-Zero (GPIO21); on a SuperMini it stays dark.
 
 | What you see | What to do |
 |---|---|
-| The Wi-Fi `OMEGA-Floppy` is there, but joining fails | Stay a metre or two away. The board already starts with low power (8.5 dBm), which these boards need; if it still fails, try another board. |
-| Weak signal, slow, many interruptions | Use a short cable, and raise the transmit power on the page step by step. |
+| The Wi-Fi `the-nas-stick` is there, but joining fails | Stay a metre or two away. The board already starts with low power (8.5 dBm), which these boards need; if it still fails, try another board. |
+| Weak signal, slow, many interruptions | Raise the [transmit power](#transmit-power) step by step, or bring the board closer to the router. |
 | *The server does not answer* | Is the container running? Are address and port 8086 right? Does a firewall block it? |
 | *Wrong password* | It has to be the same as `STICK_PASS`. |
 | The stick is empty | Check `SPIELE`: Docker makes an empty folder of a wrong path. |
@@ -139,11 +156,12 @@ you use nowhere else. The files travel unencrypted. Do not forward port 8086 or 
 | `netstick/main.cpp` | Wi-Fi, page, settings, when the stick is plugged in |
 | `netstick/usb_disk.h` | the USB side: a mass storage driver |
 | `netstick/remote_disk.h` | the disk over the network, with its memory; no hardware in it |
-| `netstick/server/` | the server |
-| `netstick/test/` | the disk for QEMU over NBD, and the states of the light |
+| `netstick/tx_power.h` | trying out a transmit power, and going back; no hardware in it |
+| `netstick/server/` | the server; its files and its container are still called `omega-stick`, the first name of this project |
+| `netstick/test/` | the disk for QEMU over NBD, the states of the light, and trying out a transmit power |
 
 `python -m platformio run -e netstick` builds it. Everything outside `netstick/` is OMEGA-Floppy, which this repository
-is a fork of; its page for the Wi-Fi and its font are used here too.
+is a fork of; the page for the Wi-Fi comes from there, and its font is used here too.
 
 ## Thanks and licence
 
