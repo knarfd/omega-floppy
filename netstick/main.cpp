@@ -25,8 +25,9 @@
 #include "remote_disk.h"
 #include "usb_disk.h"
 #include "led.h"
+#include "tx_power.h"
 
-#define FW_VERSION "stick-1.3"
+#define FW_VERSION "stick-1.4"
 static const char *NAME = "the-nas-stick", *HOST = "the-nas-stick", *AP_PASS = "gotek1234";
 
 #define FILE_IN_FLASH(sym, id) \
@@ -70,11 +71,11 @@ static Preferences prefs;
 static String ssid, wifiPass, server, serverPass;
 static uint16_t serverPort;
 static uint8_t ledLevel; static bool ledSwap;
-static int8_t txPower;              // quarter dBm: ESP32-S3-Zero boards often cannot connect at full power
+static TxPower tx;
 static void readSettings() {
   prefs.begin("floppy");
   auto s = [](const char *k, const String &d = String()) { return prefs.isKey(k) ? prefs.getString(k, d) : d; };
-  ssid = s("ssid"); wifiPass = s("wpass"); txPower = prefs.getChar("txp", 34);
+  ssid = s("ssid"); wifiPass = s("wpass"); tx.load(prefs.getChar("txp", TxPower::SAFE));
   ledLevel = prefs.getUChar("skled", 1); ledSwap = prefs.getBool("skledx", false);
   // until they are set here: the server and the password that OMEGA-Floppy had for WebDAV
   server = s("skhost", s("dhost")); serverPass = s("skpass", s("dpass")); serverPort = prefs.getUShort("skport", 8086);
@@ -271,7 +272,7 @@ static String statusJson() {
   const RemoteDisk::Stats &s = disk.stats;
   return String("{\"device\":\"THE NAS Stick\",\"fw\":\"" FW_VERSION "\",\"devname\":\"") + HOST + "\",\"ssid\":" + quoted(ssid) +
     ",\"wifi_error\":\"" + (joined() || !wifiError ? "" : wifiError == 1 ? "password" : "not_found") + "\",\"rssi\":" + (joined() ? WiFi.RSSI() : 0) +
-    ",\"drops\":" + drops + ",\"txpower\":" + txPower + ",\"led\":" + ledLevel + ",\"led_swap\":" + yes(ledSwap) + ",\"ip\":\"" + (joined() ? WiFi.localIP() : WiFi.softAPIP()).toString() + "\"" +
+    ",\"drops\":" + drops + ",\"txpower\":" + tx.saved + ",\"tx_now\":" + tx.now + ",\"tx_trial\":" + yes(tx.trying()) + ",\"led\":" + ledLevel + ",\"led_swap\":" + yes(ledSwap) + ",\"ip\":\"" + (joined() ? WiFi.localIP() : WiFi.softAPIP()).toString() + "\"" +
     ",\"server\":" + quoted(server) + ",\"port\":" + serverPort + ",\"pass_set\":" + yes(serverPass.length()) +
     ",\"online\":" + yes(disk.online) + ",\"error\":\"" + why[disk.error] + "\",\"files\":" + disk.files + ",\"mb\":" + disk.sectors / 2048 + ",\"readonly\":" + yes(disk.readonly) +
     ",\"memory\":" + disk.memory() * 32 + ",\"plugged\":" + yes(plugged) + ",\"host\":" + yes(UsbDisk::up && !tud_suspended()) + ",\"ejected\":" + yes(plugged && !UsbDisk::present) +
@@ -333,7 +334,8 @@ static void startAp() {
   apOn = true; apSince = millis();
   WiFi.mode(ssid.length() ? WIFI_AP_STA : WIFI_AP);
   WiFi.softAP(NAME, AP_PASS);
-  esp_wifi_set_max_tx_power(txPower);
+  tx.ownNetwork();
+  esp_wifi_set_max_tx_power(tx.now);
   WiFi.setSleep(false);
   dns.start(53, "*", WiFi.softAPIP());
 }
@@ -345,7 +347,7 @@ static bool joinStrongest() {
   if (best >= 0) { memcpy(to, WiFi.BSSID(best), 6); channel = WiFi.channel(best); }
   WiFi.scanDelete();
   if (best < 0) return false;
-  esp_wifi_set_max_tx_power(txPower);
+  esp_wifi_set_max_tx_power(tx.now);
   WiFi.begin(ssid.c_str(), wifiPass.c_str(), channel, to);
   return true;
 }
@@ -353,7 +355,7 @@ static void join() {
   WiFi.mode(apOn ? WIFI_AP_STA : WIFI_STA);
   WiFi.setHostname(HOST);
   WiFi.setSleep(false);
-  esp_wifi_set_max_tx_power(txPower);
+  esp_wifi_set_max_tx_power(tx.now);
   if (!joinStrongest()) WiFi.begin(ssid.c_str(), wifiPass.c_str());
   lostSince = millis();
 }
@@ -362,11 +364,16 @@ static void wifiLoop() {
   static uint32_t checked = 0;
   const uint32_t now = millis();
   if (joinNow) { joinNow = false; wifiError = 0; delay(300); WiFi.disconnect(); was = false; join(); return; }
+  if (tx.trying()) switch (tx.step(now, joined())) {
+    case TxPower::JOIN: delay(300); WiFi.disconnect(); was = false; join(); tx.joining(millis()); return;
+    case TxPower::SAVE: prefs.putChar("txp", tx.saved); break;
+    default: break;
+  }
   if (apOn) dns.processNextRequest();
   if (now - checked > 2000) {       // both come back by themselves with a new mode or network
     checked = now;
     wifi_ps_type_t ps; if (esp_wifi_get_ps(&ps) == ESP_OK && ps != WIFI_PS_NONE) esp_wifi_set_ps(WIFI_PS_NONE);
-    int8_t q; if (esp_wifi_get_max_tx_power(&q) == ESP_OK && abs(q - txPower) > 3) esp_wifi_set_max_tx_power(txPower);
+    int8_t q; if (esp_wifi_get_max_tx_power(&q) == ESP_OK && abs(q - tx.now) > 7) esp_wifi_set_max_tx_power(tx.now);
   }
   if (!ssid.length()) return;
   const bool is = joined();
@@ -374,7 +381,7 @@ static void wifiLoop() {
   if (!is && was) lostSince = now;
   was = is;
   if (is && apOn && now - apSince > 60000) { dns.stop(); WiFi.softAPdisconnect(true); WiFi.mode(WIFI_STA); apOn = false; }
-  if (!is && !apOn && now - lostSince > 20000) startAp();
+  if (!is && !apOn && !tx.trying() && now - lostSince > 20000) startAp();
   // Try again, but seldom while our own network is on: every try takes the radio away from it.
   if (!is && !scanning && dropAt && now - dropAt > (apOn ? 30000u : 2000u)) {
     dropAt = now;
@@ -409,7 +416,8 @@ static void routes() {
   web.on("/api/txpower", HTTP_POST, [] {
     const int q = web.arg("q").toInt();
     if (q < 8 || q > 80) return refuse(400, "q: 8 to 80 quarter dBm");
-    txPower = q; prefs.putChar("txp", q); json("{\"ok\":true,\"txpower\":" + String(q) + "}"); });
+    if (!joined()) return refuse(409, "not in the Wi-Fi");
+    tx.ask(q); json("{\"ok\":true}"); });    // wifiLoop tries it, and keeps it only if the Wi-Fi holds
   web.on("/api/led", HTTP_POST, [] {
     const int level = web.arg("level").toInt();
     if (level < 0 || level > 2) return refuse(400, "level: 0 to 2");
