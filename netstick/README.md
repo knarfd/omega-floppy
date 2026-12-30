@@ -7,8 +7,11 @@ asking for one piece after another.
 
 No floppy drive, no Bluetooth mouse: this firmware does one thing. OMEGA-Floppy can be put back at any time by an update.
 
-**State:** tested on a PC with a real Linux using the disk through the very code of the board (`remote_disk.h`), with
-hundreds of broken connections. The USB side is that of OMEGA-Floppy's NAS disk plus writing. Not yet tried by many.
+**State:** runs on a real TheA1200 with an ESP32-S3-Zero copy (4 MB flash, 2 MB PSRAM). Tested on a PC as well, with a
+real Linux using the disk through the very code of the board (`remote_disk.h`) and hundreds of broken connections. The
+USB side is that of OMEGA-Floppy's NAS disk plus writing. Still young: keep a copy of your games folder.
+
+The firmware files are under [Releases](https://github.com/knarfd/omega-floppy/releases).
 
 ## 1. The server
 
@@ -17,7 +20,7 @@ In Portainer: *Stacks > Add stack > Repository*
 | Field | Value |
 |---|---|
 | Repository URL | `https://github.com/knarfd/omega-floppy` |
-| Repository reference | `refs/heads/netstick` |
+| Repository reference | `refs/tags/stick-v1.1` (stays as it is), or `refs/heads/netstick` (the newest) |
 | Compose path | `netstick/server/compose.yaml` |
 | Environment variables | `SPIELE`: the folder on the server; `STICK_PASS`: a password |
 
@@ -39,7 +42,8 @@ cannot connect at full power; try more when the signal is weak.
 
 ## The light
 
-On the ESP32-S3-Zero (GPIO21). Brightness, and red and green the other way round for a copy of the board, on the page.
+On the ESP32-S3-Zero (GPIO21). Brightness is set on the page. **Steady red means that your copy of the board
+has red and green the other way round**: tick *Red and green are swapped* there, or the warning while writing is green.
 
 | Light | Meaning |
 |---|---|
@@ -64,3 +68,8 @@ On the ESP32-S3-Zero (GPIO21). Brightness, and red and green the other way round
 
 `python -m platformio run -e netstick`. The test on a PC: `test/nbd_bridge.cpp` gives the disk to QEMU over NBD, with
 `-device usb-storage`; mount it in a Linux there.
+
+## Thanks and licence
+
+OMEGA-Stick stands on [OMEGA-Floppy](https://github.com/dimitrihilverda/omega-floppy) by Dimitri Hilverda: the USB driver,
+the Wi-Fi and the page for setting it up are from there. MIT, see [LICENSE](../LICENSE).

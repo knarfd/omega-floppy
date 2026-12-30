@@ -1,3 +1,7 @@
+> **This fork adds [OMEGA-Stick](netstick/README.md):** the same ESP32-S3 board as a USB stick for TheA1200 that holds a
+> folder of your own server, to read **and to write**. Firmware: [Releases](https://github.com/knarfd/omega-floppy/releases).
+> Everything below is the manual of the original, [OMEGA-Floppy](https://github.com/dimitrihilverda/omega-floppy) by Dimitri Hilverda.
+
 # OMEGA-Floppy
 
 A Wi-Fi floppy drive for TheA1200. The board poses as a Greaseweazle V4.1 with one Amiga
