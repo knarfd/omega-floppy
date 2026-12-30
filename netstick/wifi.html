@@ -1,0 +1,56 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THE NAS Stick: Wi-Fi</title>
+<style>
+/* House style tokens. NEO, the default skin; a skin overrides the eleven colours (GET /api/skin). */
+:root{
+  --bg:#081021;--bar:#080C19;--card:#101831;--line:#42598C;--txt:#EFF3FF;--dim:#94A2BD;
+  --accent:#F7B231;--ok:#52D27B;--warn:#F78E31;--ins:#7BD2F7;--danger:#FF6B6B;
+  --bg-img:linear-gradient(160deg,var(--bg) 0%,color-mix(in srgb,var(--card) 60%,var(--bg)) 100%);
+  --font:Inter,system-ui,"Segoe UI",Roboto,sans-serif;
+  --fs-s:12px;--fs-m:14px;--fs-l:18px;
+  --r:10px;--g1:8px;--g2:16px;--hit:48px;
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:var(--fs-m)/1.4 system-ui,"Segoe UI",Roboto,sans-serif;padding:var(--g2)}
+h1{font-size:var(--fs-l);font-weight:600;margin:0 0 var(--g1)}
+p{color:var(--dim);margin:0 0 var(--g2)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:var(--g2);max-width:480px;margin:0 auto}
+label{display:block;color:var(--dim);font-size:var(--fs-s);margin:var(--g2) 0 4px}
+input,select{width:100%;min-height:var(--hit);padding:0 var(--g2);border:1px solid var(--line);border-radius:8px;background:var(--bar);color:var(--txt);font:inherit}
+button{width:100%;min-height:var(--hit);margin-top:var(--g2);border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--txt);font:inherit;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--bar);font-weight:600}
+#msg{margin-top:var(--g2);color:var(--dim)}
+</style></head><body>
+<div class="card">
+<h1>THE NAS Stick</h1>
+<p id="bad" style="color:var(--danger)" hidden></p>
+<p id="intro">Connect the stick to your home Wi-Fi.</p>
+<label for="ssid" id="l_net">Network</label><select id="ssid"><option value="">…</option></select>
+<button id="scan">Scan</button>
+<label for="pass" id="l_pw">Password</label><input id="pass" type="password" autocomplete="off">
+<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="show" style="width:20px;min-height:20px"><span id="l_show">Show the password</span></label>
+<button class="primary" id="save">Save &amp; join</button>
+<div id="msg"></div>
+<a id="app" href="/" style="display:block;margin-top:var(--g2);padding:14px;border:1px solid var(--line);border-radius:8px;text-align:center;color:var(--txt);text-decoration:none"></a>
+</div>
+<script>
+(function(){
+var de=(navigator.language||'').slice(0,2).toLowerCase()==='de';
+var T=de?{intro:'Verbinde den Stick mit deinem WLAN.',net:'Netzwerk',pw:'Passwort',scan:'Suchen',save:'Speichern und verbinden',busy:'Suche …',none:'Keine Netzwerke gefunden',saved:'Gespeichert. Der Stick verbindet sich mit {0}. Wechsle dann auch mit diesem Gerät in dein WLAN und öffne http://{1}.local',fail:'Das Speichern hat nicht geklappt.',show:'Passwort anzeigen',bad:'Das gespeicherte Passwort von {0} stimmt nicht. Gib es noch einmal ein.',app:'Zur Seite des Sticks'}
+        :{intro:'Connect the stick to your home Wi-Fi.',net:'Network',pw:'Password',scan:'Scan',save:'Save and connect',busy:'Scanning …',none:'No networks found',saved:'Saved. The stick joins {0}. Then go back to your own Wi-Fi with this device and open http://{1}.local',fail:'Saving failed.',show:'Show the password',bad:'The saved password of {0} is not right. Type it again.',app:'To the page of the stick'};
+function $(i){return document.getElementById(i);}
+document.documentElement.lang=de?'de':'en';$('app').textContent=T.app;$('intro').textContent=T.intro;$('l_net').textContent=T.net;$('l_pw').textContent=T.pw;$('scan').textContent=T.scan;$('save').textContent=T.save;$('l_show').textContent=T.show;$('show').onchange=function(){$('pass').type=this.checked?'text':'password';};
+function scan(){$('msg').textContent=T.busy;fetch('/scan').then(function(r){return r.json();}).then(function(j){
+  var seen={},sel=$('ssid');sel.innerHTML='';
+  (j.networks||[]).forEach(function(n){if(!n.ssid||seen[n.ssid])return;seen[n.ssid]=1;var o=document.createElement('option');o.value=o.textContent=n.ssid;sel.appendChild(o);});
+  if(known&&seen[known])sel.value=known;$('msg').textContent=sel.options.length?'':T.none;}).catch(function(){$('msg').textContent=T.none;});}
+var known='',dn='the-nas-stick';fetch('/status').then(function(r){return r.json();}).then(function(j){if(j.devname)dn=j.devname;known=j.ssid;$('bad').hidden=j.wifi_error!=='password';$('bad').textContent=T.bad.replace('{0}',j.ssid);}).catch(function(){});
+$('scan').onclick=scan;
+$('save').onclick=function(){var b=new URLSearchParams();b.append('ssid',$('ssid').value);b.append('pass',$('pass').value);
+  fetch('/savewifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b.toString()}).then(function(r){return r.json();}).then(function(j){
+  $('msg').textContent=j&&j.ok===false?T.fail:T.saved.replace('{0}',$('ssid').value).replace('{1}',dn);}).catch(function(){$('msg').textContent=T.fail;});};
+scan();
+})();
+</script></body></html>

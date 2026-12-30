@@ -1,11 +1,11 @@
-// OMEGA-Stick: an ESP32-S3 with PSRAM as a USB stick that holds a folder of a server, to read and to write.
+// THE NAS Stick: an ESP32-S3 with PSRAM as a USB stick that holds a folder of a server, to read and to write.
 // server/omega_stick_server.py works out the disk and puts what is written back into the folder; this is the way there.
 //   USB stack's task  the packets, in TinyUSB's callbacks (usb_disk.h)
 //   disk              the commands of the host; waits for the server
 //   link              the connection to the server (remote_disk.h)
 //   net               Wi-Fi, the web page, and when the stick is plugged in for the host
-// The Wi-Fi part, the network for setting up and the settings are those of OMEGA-Floppy, so either can follow the other
-// by an update over Wi-Fi. Without home Wi-Fi: network "OMEGA-Floppy", password gotek1234, 192.168.4.1.
+// The Wi-Fi part and the settings are those of OMEGA-Floppy, so either can follow the other
+// by an update over Wi-Fi. Without home Wi-Fi: network "the-nas-stick", password gotek1234, 192.168.4.1.
 #include <Arduino.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
@@ -26,13 +26,13 @@
 #include "usb_disk.h"
 #include "led.h"
 
-#define FW_VERSION "stick-1.1"
-static const char *NAME = "OMEGA-Floppy", *HOST = "omega-floppy", *AP_PASS = "gotek1234";
+#define FW_VERSION "stick-1.2"
+static const char *NAME = "the-nas-stick", *HOST = "the-nas-stick", *AP_PASS = "gotek1234";
 
 #define FILE_IN_FLASH(sym, id) \
   extern const uint8_t id[] asm("_binary_" sym "_start"); extern const uint8_t id##End[] asm("_binary_" sym "_end");
 FILE_IN_FLASH("netstick_page_html_gz", appPage)
-FILE_IN_FLASH("web_wifi_html_gz", wifiPage)
+FILE_IN_FLASH("netstick_wifi_html_gz", wifiPage)
 FILE_IN_FLASH("web_inter_latin_woff2", font)
 
 // WebServer serves one connection at a time and waits up to 5 s for a silent one (browsers open
@@ -269,7 +269,7 @@ static volatile uint32_t restartAt = 0;
 static String statusJson() {
   static const char *const why[] = {"", "no_server", "wrong_key", "no_folder", "lost"};
   const RemoteDisk::Stats &s = disk.stats;
-  return String("{\"device\":\"OMEGA-Stick\",\"fw\":\"" FW_VERSION "\",\"devname\":\"") + HOST + "\",\"ssid\":" + quoted(ssid) +
+  return String("{\"device\":\"THE NAS Stick\",\"fw\":\"" FW_VERSION "\",\"devname\":\"") + HOST + "\",\"ssid\":" + quoted(ssid) +
     ",\"wifi_error\":\"" + (joined() || !wifiError ? "" : wifiError == 1 ? "password" : "not_found") + "\",\"rssi\":" + (joined() ? WiFi.RSSI() : 0) +
     ",\"drops\":" + drops + ",\"txpower\":" + txPower + ",\"led\":" + ledLevel + ",\"led_swap\":" + yes(ledSwap) + ",\"ip\":\"" + (joined() ? WiFi.localIP() : WiFi.softAPIP()).toString() + "\"" +
     ",\"server\":" + quoted(server) + ",\"port\":" + serverPort + ",\"pass_set\":" + yes(serverPass.length()) +
