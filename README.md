@@ -1,4 +1,4 @@
-# OMEGA-Stick
+# THE NAS Stick
 
 Your games folder as a USB stick for TheA1200, over Wi-Fi, to read **and to write**.
 
@@ -32,7 +32,7 @@ In Portainer, *Stacks > Add stack > Repository*:
 
 | Field | Value |
 |---|---|
-| Repository URL | `https://github.com/knarfd/omega-floppy` |
+| Repository URL | `https://github.com/knarfd/the-nas-stick` |
 | Repository reference | `refs/tags/stick-v1.1` |
 | Compose path | `netstick/server/compose.yaml` |
 
@@ -53,8 +53,8 @@ The first two are needed. The log then says `wartet auf Port 8086` (waits on por
 With Docker:
 
 ```
-git clone -b stick-v1.1 https://github.com/knarfd/omega-floppy
-cd omega-floppy/netstick/server
+git clone -b stick-v1.1 https://github.com/knarfd/the-nas-stick
+cd the-nas-stick/netstick/server
 SPIELE=/path/to/games STICK_PASS=secret docker compose up -d --build
 ```
 
@@ -68,7 +68,8 @@ PASSWORT=secret python3 omega_stick_server.py /path/to/games
 
 ## 2. The board
 
-The files are under [Releases](https://github.com/knarfd/omega-floppy/releases).
+The files are under [Releases](https://github.com/knarfd/the-nas-stick/releases). Version 1.1 is from before this project got its
+name: its files, its page and the container are still called OMEGA-Stick, and its Wi-Fi OMEGA-Floppy.
 
 **A new board:** hold BOOT, plug it into a PC, let go, then
 
@@ -146,7 +147,7 @@ is a fork of; its page for the Wi-Fi and its font are used here too.
 
 ## Thanks and licence
 
-OMEGA-Stick stands on [OMEGA-Floppy](https://github.com/dimitrihilverda/omega-floppy) by Dimitri Hilverda, a Wi-Fi floppy
+THE NAS Stick stands on [OMEGA-Floppy](https://github.com/dimitrihilverda/omega-floppy) by Dimitri Hilverda, a Wi-Fi floppy
 drive for TheA1200: the USB driver, the Wi-Fi and the page for setting it up are from there. Have a look at it if you want
 real disk drives, or a stick to read from without a container.
 
