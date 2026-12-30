@@ -171,5 +171,10 @@ real disk drives, or a stick to read from without a container.
 
 The page for the Wi-Fi uses the [Inter](https://rsms.me/inter/) font, under the [SIL Open Font License](web/OFL.txt).
 
+The finished firmware under *Releases* also contains the [Arduino core for the ESP32](https://github.com/espressif/arduino-esp32)
+(LGPL 2.1) and, through it, parts of [ESP-IDF](https://github.com/espressif/esp-idf) (Apache 2.0) with FreeRTOS and TinyUSB
+(MIT), lwIP (BSD) and Mbed TLS (Apache 2.0). They are used unchanged. The whole source of this project is here, so anyone can
+build the firmware again with another version of them, as shown under *For developers*.
+
 MIT, see [LICENSE](LICENSE). This project is not affiliated with Retro Games Ltd. No games, Kickstart ROMs or Amiga
 software are included.
